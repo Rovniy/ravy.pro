@@ -191,9 +191,7 @@ export default defineNuxtConfig({
     // Post images live in Cloud Storage behind the `/media/blog/**` Nitro route,
     // so they are not files under `public/` — and IPX resolves a root-relative
     // id against the filesystem, which is why every `/_ipx/…/media/blog/…` URL
-    // came back 404 (and then tripped CSP, because the `onerror` attribute
-    // @nuxt/image puts on a server-rendered <img> only *runs* when the image
-    // fails).
+    // came back 404.
     //
     // IPX picks its storage by whether the resolved id has a protocol, and it
     // applies `alias` before that check. Aliasing the prefix to the absolute

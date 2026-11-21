@@ -200,7 +200,7 @@ describe('icons and CSP', () => {
   })
 
   it('allows the embed hosts in frame-src', () => {
-    const csp = readFileSync(new URL('../../server/plugins/csp.ts', import.meta.url), 'utf8')
+    const csp = readFileSync(new URL('../../server/utils/csp.ts', import.meta.url), 'utf8')
     const frameSrc = csp.match(/frame-src[^`]*/)?.[0] ?? ''
     expect(frameSrc).toContain('https://open.spotify.com')
     expect(frameSrc).toContain('https://www.youtube-nocookie.com')
