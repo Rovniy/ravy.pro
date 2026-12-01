@@ -68,9 +68,10 @@ const suggestToolUrl = `https://t.me/xploitravy?text=${suggestToolText}`
            compact strip. Same split as the home page, declared by `featured`. -->
       <div class="mt-10 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div
-          v-for="tool in featuredTools"
+          v-for="(tool, i) in featuredTools"
           :key="tool.path"
           class="group relative flex flex-col border border-line bg-panel p-6 transition-all duration-200 hover:border-accent"
+          :class="{ 'lg:col-span-2': i === featuredTools.length - 1 && featuredTools.length % 2 === 1 }"
         >
           <div class="flex items-start justify-between gap-4">
             <span class="grid place-items-center w-12 h-12 bg-panel-raised text-accent-ink border border-line transition-transform duration-300 ease-expo">

@@ -51,6 +51,11 @@ onMounted(loadRatings)
 const featuredTools = publicServices.filter(s => s.featured)
 const quickTools = publicServices.filter(s => !s.featured)
 
+// An odd card out spans the row instead of leaving a hole beside it.
+function isOddLast(i: number) {
+  return i === featuredTools.length - 1 && featuredTools.length % 2 === 1
+}
+
 function ratingFor(path: string) {
   const toolId = toolIdFromPath(path)
   return toolId ? ratings.value?.[toolId] ?? null : null
@@ -83,9 +88,10 @@ function ratingFor(path: string) {
              utilities follow as a compact grab-and-go strip. -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <UiCard
-            v-for="tool in featuredTools"
+            v-for="(tool, i) in featuredTools"
             :key="tool.path"
             :to="tool.path"
+            :class="{ 'lg:col-span-2': isOddLast(i) }"
             @click="trackCta(tool.path, 'home_tools')"
           >
             <div class="flex items-start justify-between gap-4">

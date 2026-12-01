@@ -102,6 +102,8 @@ export interface PublicService {
    * hub and the tool page both get the link from one place.
    */
   story?: string
+  /** Extra search terms for the ⌘K palette, Russian ones included. */
+  keywords?: string[]
 }
 
 export const publicServices: PublicService[] = [
@@ -147,6 +149,17 @@ export const publicServices: PublicService[] = [
     action: 'Get the plugin',
     meta: 'Open source · Apache-2.0',
     story: '/blogs/i-wrote-an-html-css-js-engine-for-unity-game-interfaces',
+  },
+  {
+    name: 'Unslop',
+    path: '/tools/ai-humanizer',
+    icon: 'mdi:auto-fix',
+    blurb: 'Paste text written with AI and get it back without the tells: no "delve", no em-dash drama, no "it\'s not just X, it\'s Y". It rewrites, restructures and cuts what doesn\'t carry meaning.',
+    featured: true,
+    tag: 'For writers',
+    action: 'Clean a text',
+    meta: 'Free · no sign-up · any language',
+    keywords: ['ai humanizer', 'humanize ai text', 'remove ai slop', 'rewrite', 'paraphrase', 'нейрослоп', 'слоп', 'очеловечить текст', 'перефразировать', 'убрать признаки ии'],
   },
   { name: 'QR Code Generator', path: '/tools/qr-code-generator', icon: 'mdi:qrcode', blurb: 'Styled QR codes with a logo, export as PNG.' },
   { name: 'Credit Card Generator', path: '/tools/credit-card-generator', icon: 'mdi:credit-card-outline', blurb: 'Luhn-valid test card numbers for QA.', story: '/blogs/why-i-built-a-credit-card-generator-tool-for-developers' },
@@ -256,12 +269,12 @@ export const toolsPage = {
   },
   meta: {
     title: 'Free Developer Tools',
-    description: 'Free browser-based developer tools by Andrei Rovnyi: JWT decoder and verifier, image converter with ICC colour management, QR code generator, Luhn-valid test card numbers, Steam AI disclosure, and a Windows clipboard translator.',
+    description: 'Free browser-based tools by Andrei Rovnyi: Unslop AI text humanizer, JWT decoder and verifier, image converter with ICC colour management, QR code generator, Luhn-valid test card numbers, Steam AI disclosure, and a Windows clipboard translator.',
   },
   og: {
     headline: 'Utilities',
     title: 'Free Developer Tools',
-    description: 'JWT decoding, image conversion, QR codes, test card numbers, Steam AI disclosure, and a Windows clipboard translator.',
+    description: 'AI text cleanup, JWT decoding, image conversion, QR codes, test card numbers, Steam AI disclosure, and a Windows clipboard translator.',
     link: '/open_graph/og_image_default.png',
   },
 }

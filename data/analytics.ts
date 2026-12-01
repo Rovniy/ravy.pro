@@ -90,6 +90,7 @@ export const TOOL_IDS = [
   'xploit-translator',
   'xploit-game-ui',
   'tabs-broadcast',
+  'ai-humanizer',
 ] as const
 
 export type ToolId = (typeof TOOL_IDS)[number]
@@ -119,5 +120,7 @@ export function toolIdFromPath(path: string): ToolId | null {
     return 'xploit-game-ui'
   if (p.includes('/tools/tabs-broadcast'))
     return 'tabs-broadcast'
+  if (p.includes('/tools/ai-humanizer'))
+    return 'ai-humanizer'
   return null
 }

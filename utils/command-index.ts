@@ -141,7 +141,7 @@ function toolItems(): CommandItem[] {
     type: 'tool' as const,
     title: tool.name,
     subtitle: tool.blurb,
-    keywords: ['tool', tool.tag, tool.meta].filter(Boolean) as string[],
+    keywords: ['tool', tool.tag, tool.meta, ...(tool.keywords ?? [])].filter(Boolean) as string[],
     icon: tool.icon,
     actions: [go('Try', tool.path, 'mdi:play-circle-outline'), ...(tool.story ? [go('Read the story', tool.story, 'mdi:post-outline')] : [])],
     priority: tool.featured ? 5 : 4,
