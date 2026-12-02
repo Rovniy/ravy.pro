@@ -112,10 +112,6 @@ const sortedList = computed(() => [...publicServices].sort((a, b) => a.name.loca
 <style>
 @reference "../../assets/css/tailwind.css";
 
-.services-trigger:focus {
-  @apply outline-none;
-}
-
 .services-trigger:focus-visible {
   @apply outline-2 outline-offset-4 outline-accent-500;
 }

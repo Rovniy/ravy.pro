@@ -83,10 +83,6 @@ async function onSignIn() {
   @apply inline-flex items-center justify-center gap-1.5 h-11 min-w-11 px-1.5 -my-2 transition-colors;
 }
 
-.auth-control:focus {
-  @apply outline-none;
-}
-
 .auth-control:focus-visible {
   @apply outline-2 outline-offset-2 outline-accent-500;
 }

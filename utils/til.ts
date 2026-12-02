@@ -71,15 +71,22 @@ export function noteSlugFromPath(path: string): string {
  * description full of braces helps nobody), inline code keeps its text,
  * links keep their label.
  */
+// Inline code is parked behind placeholders while the markup is stripped: its
+// contents are literal, so `<major.minor>` must survive the tag strip and
+// `__init__` the emphasis strip. U+E000 is private-use and never typed.
+const CODE_SLOT = /\uE000(\d+)\uE000/g
+
 export function plainText(markdown: string): string {
+  const code: string[] = []
   return String(markdown ?? '')
     .replace(/```[\s\S]*?(?:```|$)/g, ' ')
+    .replace(/`([^`]*)`/g, (_, c: string) => `\uE000${code.push(c) - 1}\uE000`)
     .replace(/<[^>]+>/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
     .replace(/^\s{0,3}(?:#{1,6}|[>\-*+]|\d+\.)\s+/gm, '')
     .replace(/(\*\*|__|\*|_|~~)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(CODE_SLOT, (_, i: string) => code[Number(i)] ?? '')
     .replace(/\s+/g, ' ')
     .trim()
 }

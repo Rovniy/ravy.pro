@@ -49,6 +49,11 @@ describe('plainText / excerptOf', () => {
     expect(plainText('Use **`pnpm`** with [the docs](https://x.y).\n\n```bash\nrm -rf /\n```\n- item')).toBe('Use pnpm with the docs. item')
   })
 
+  it('keeps inline code literal: angle brackets and underscores survive', () => {
+    expect(plainText('Bump-free versions: `<major.minor>.<commits>`, from <b>git</b>.')).toBe('Bump-free versions: <major.minor>.<commits>, from git .')
+    expect(plainText('Call `__init__` before `a_b_c`.')).toBe('Call __init__ before a_b_c.')
+  })
+
   it('cuts at a word boundary under 160 characters', () => {
     const e = excerptOf('word '.repeat(80))
     expect(e.length).toBeLessThanOrEqual(160)

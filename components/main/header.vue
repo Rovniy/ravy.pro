@@ -223,10 +223,6 @@ function navClick(item: string, location: 'header' | 'mobile' = 'header') {
   transition: color 0.15s;
 }
 
-.nav-link:focus {
-  @apply outline-none;
-}
-
 .nav-link:focus-visible {
   @apply outline-2 outline-offset-4 outline-accent-500;
 }
