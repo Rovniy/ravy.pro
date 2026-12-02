@@ -269,6 +269,11 @@ export default defineNuxtConfig({
     // Secret Telegram sends with every webhook call (setWebhook's
     // secret_token); /api/telegram/webhook rejects requests without it.
     telegramWebhookSecret: '',
+    // Channel new posts and TIL notes go to (`@xploitgames`); the bot above
+    // must be an admin there. Empty = no channel posts.
+    telegramChannelId: '',
+    // Bearer secret the shorts bot sends to /api/telegram/channel/til/<slug>.
+    channelHookSecret: '',
     public: {
       adminEmail: '',
       steamAudit: {

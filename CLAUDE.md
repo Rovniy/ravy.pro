@@ -127,6 +127,21 @@ Short "Today I Learned" notes, written in **English** (the goal is international
   - The OG card is `components/OgImage/Note.satori.vue`.
   - Satori drops Tailwind's `border` utilities, so use inline `border` styles in that file.
 
+#### Telegram channel (@xploitgames)
+
+New posts and TIL notes are posted to the public channel by the same bot as the draft notices, which must be an admin there. Code: `server/utils/telegram-channel.ts`; pure captions, hashtags, UTM and the prompt: `utils/channel-post.ts`. Tests: `tests/unit/channel-post.test.ts` and `tests/server/telegram-channel.test.ts`.
+
+- **Blog.** `persistPost` calls `announcePost` on the draft → published save. A model (`UNSLOP_MODEL`, `store: false`, `teaserPrompt`) writes a 2–4 sentence announcement in the post's own language (`locale`). If it fails, the description is used instead. The post goes out as the cover photo (through IPX as a JPEG: Telegram does not reliably fetch WebP by URL) with the announcement, hashtags from `categoryNames` and a "Читать статью →" / "Read the post →" button. If the photo is refused, it goes out as text with a link preview.
+- **TIL.** A note waits for its Short. The shorts bot calls `POST /api/telegram/channel/til/[slug]` (`Authorization: Bearer NUXT_CHANNEL_HOOK_SECRET`, Secret Manager `RAVY_CHANNEL_HOOK_SECRET`) when the video goes public, is deleted, or its run fails. The route reads everything from Firestore, and `announceNote` picks what to send:
+  - a public video with `til_shorts/{slug}.telegramFileId` → `sendVideo` by file_id (the MP4 the bot already sent the owner);
+  - a video that arrives after a text post → sent as a reply to that post;
+  - a private video, or a run still in progress → `waiting`;
+  - otherwise → the whole note as text.
+  Responses: 401 without the secret, 404 for a missing note, 409 for a draft, 502 when Telegram refuses.
+- **Exactly once.** Every message is claimed in `telegram_channel/{blog|til}-{slug}` (or `til-{slug}-video`) in a transaction before it is sent. Unpublishing and republishing, two instances or a repeated call never post twice. A failed send releases the claim.
+- **Delivery.** UTM `utm_source=telegram&utm_medium=channel&utm_campaign=blog|til` on every link; `disable_notification` from 23:00 to 09:00 Moscow time; the owner gets a DM with a link to the channel message.
+- Production only (or a test that sets `TELEGRAM_TEST_SEND`); the channel is `NUXT_TELEGRAM_CHANNEL_ID` in `apphosting.yaml`. Best-effort: a failed post never fails the save.
+
 ### Data & Configuration
 
 Site-wide metadata (nav links, social networks, SEO defaults) lives in `/data/index.ts` — not in nuxt.config.ts or environment variables. This is the single source of truth for site identity.

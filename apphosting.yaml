@@ -48,5 +48,17 @@ env:
     secret: RAVY_TELEGRAM_WEBHOOK_SECRET
     availability:
       - RUNTIME
+  # Public channel new blog posts and TIL notes are posted to
+  # (server/utils/telegram-channel.ts). The bot above is an admin there.
+  - variable: NUXT_TELEGRAM_CHANNEL_ID
+    value: '@xploitgames'
+    availability:
+      - RUNTIME
+  # Bearer secret of /api/telegram/channel/til/<slug>, which the shorts bot
+  # calls when a note's Short goes public, is deleted or fails.
+  - variable: NUXT_CHANNEL_HOOK_SECRET
+    secret: RAVY_CHANNEL_HOOK_SECRET
+    availability:
+      - RUNTIME
 
 runtime: nodejs
