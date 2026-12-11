@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   saved: [] as BlogPostRecord[],
   token: null as null | { clientId: string, email: string, uid: string, resource: string },
   hasAccess: true,
+  mcpAllowed: true,
   headers: {} as Record<string, string>,
   body: undefined as unknown,
   status: 200,
@@ -25,10 +26,10 @@ vi.mock('~~/server/utils/blog-store', () => ({
     mocks.posts = [...mocks.posts.filter(p => p.slug !== record.slug), record]
   }),
 }))
-vi.mock('~~/server/utils/blog-media', () => ({ putMedia: vi.fn(async () => {}) }))
+vi.mock('~~/server/utils/blog-media', () => ({ putMedia: vi.fn(async () => {}), getMediaBucket: vi.fn() }))
 vi.mock('~~/server/utils/rate-limit', () => ({ assertRateLimit: vi.fn(async () => {}) }))
 vi.mock('~~/server/utils/report-error', () => ({ reportServerEvent: vi.fn() }))
-vi.mock('~~/server/utils/access', () => ({ hasToolAccess: vi.fn(async () => mocks.hasAccess) }))
+vi.mock('~~/server/utils/access', () => ({ hasToolAccess: vi.fn(async () => mocks.hasAccess), canUseMcp: vi.fn(() => mocks.mcpAllowed) }))
 vi.mock('~~/server/utils/mcp/http', () => ({ applyMcpCors: () => false }))
 vi.mock('~~/server/utils/mcp/oauth-store', () => ({
   siteOrigin: () => 'https://ravy.pro',
@@ -86,6 +87,7 @@ beforeEach(() => {
   mocks.saved = []
   mocks.token = { clientId: 'mcp_c', email: 'admin@example.com', uid: 'u1', resource: 'https://ravy.pro/mcp' }
   mocks.hasAccess = true
+  mocks.mcpAllowed = true
   mocks.headers = { authorization: 'Bearer good' }
   mocks.status = 200
   mocks.responseHeaders = {}
@@ -117,6 +119,14 @@ describe('mcp auth', () => {
     mocks.hasAccess = false
     await rpc('tools/list')
     expect(mocks.status).toBe(403)
+  })
+
+  // Studio access alone is not enough: the account must be on NUXT_MCP_ALLOWED_EMAILS.
+  it('403s a studio user who is not on the MCP list', async () => {
+    mocks.mcpAllowed = false
+    const res = await rpc('tools/call', { name: 'list_posts', arguments: {} })
+    expect(mocks.status).toBe(403)
+    expect(res).not.toHaveProperty('result')
   })
 
   it('answers notifications with 202', async () => {

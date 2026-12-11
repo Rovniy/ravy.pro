@@ -1,6 +1,7 @@
 import type { BlogToolContext } from '~~/server/utils/mcp/blog-tools'
-import { hasToolAccess } from '~~/server/utils/access'
+import { canUseMcp, hasToolAccess } from '~~/server/utils/access'
 import { BLOG_MCP_INSTRUCTIONS, blogTools } from '~~/server/utils/mcp/blog-tools'
+import { CHANNEL_MCP_INSTRUCTIONS, channelTools } from '~~/server/utils/mcp/channel-tools'
 import { applyMcpCors } from '~~/server/utils/mcp/http'
 import { isAcceptableResource, protectedResourceMetadataUrl } from '~~/server/utils/mcp/oauth'
 import { resolveAccessToken, siteOrigin } from '~~/server/utils/mcp/oauth-store'
@@ -14,19 +15,19 @@ import { reportServerEvent } from '~~/server/utils/report-error'
  * Authorization is OAuth 2.1: a request without a valid access token gets a
  * 401 whose `WWW-Authenticate` points at the protected-resource metadata, which
  * is how claude.ai and Claude Code discover the sign-in flow on their own. The
- * token's owner must still hold the `studio` grant on every call, so removing
- * the grant in /account cuts a connected client off immediately.
+ * token's owner must still be in NUXT_MCP_ALLOWED_EMAILS and hold the `studio`
+ * grant on every call, so removing either cuts a connected client off at once.
  */
 
 const SERVER_INFO = {
   name: 'ravy-pro-blog',
   title: 'ravy.pro blog',
   version: '1.0.0',
-  instructions: `${BLOG_MCP_INSTRUCTIONS}\n\n${TIL_MCP_INSTRUCTIONS}`,
+  instructions: `${BLOG_MCP_INSTRUCTIONS}\n\n${TIL_MCP_INSTRUCTIONS}\n\n${CHANNEL_MCP_INSTRUCTIONS}`,
 }
 
-/** Blog post tools and TIL note tools, served as one server. */
-const TOOLS = [...blogTools, ...tilTools]
+/** Blog post tools, TIL note tools and channel / media tools, served as one server. */
+const TOOLS = [...blogTools, ...tilTools, ...channelTools]
 
 /** Legacy JSON-RPC batches are still answered, but only this many at a time. */
 const MAX_BATCH = 10
@@ -55,10 +56,12 @@ export default defineEventHandler(async (event) => {
   if (!owner || !isAcceptableResource(owner.resource, origin))
     return unauthorized(event, origin, token ? 'The access token is invalid or expired' : 'Authorization required')
 
-  if (!await hasToolAccess(event, owner.email, 'studio')) {
+  // NUXT_MCP_ALLOWED_EMAILS and the studio grant, on every call: taking an
+  // address off the list, or the grant away, cuts off its connected clients.
+  if (!canUseMcp(event, owner.email) || !await hasToolAccess(event, owner.email, 'studio')) {
     setResponseStatus(event, 403)
-    setHeader(event, 'WWW-Authenticate', `Bearer error="insufficient_scope", error_description="This account no longer has studio access"`)
-    return { error: 'insufficient_scope', error_description: 'This account no longer has studio access' }
+    setHeader(event, 'WWW-Authenticate', `Bearer error="insufficient_scope", error_description="This account may no longer use this server"`)
+    return { error: 'insufficient_scope', error_description: 'This account may no longer use this server' }
   }
 
   // A 10 MB image as base64 is ~13.4 MB; anything bigger is not a blog edit.

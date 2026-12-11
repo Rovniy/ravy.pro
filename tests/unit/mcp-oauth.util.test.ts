@@ -8,6 +8,7 @@ import {
   isAcceptableResource,
   isAllowedRedirectUri,
   OAuthError,
+  parseEmailList,
   parseRegistration,
   protectedResourceMetadata,
   redirectUriMatches,
@@ -34,11 +35,17 @@ describe('pkce', () => {
 })
 
 describe('redirect uris', () => {
-  it('allows https and loopback http only', () => {
+  it('allows Claude\'s callback and loopback http only', () => {
     expect(isAllowedRedirectUri('https://claude.ai/api/mcp/auth_callback')).toBe(true)
+    expect(isAllowedRedirectUri('https://claude.com/api/mcp/auth_callback')).toBe(true)
     expect(isAllowedRedirectUri('http://localhost:33418/callback')).toBe(true)
     expect(isAllowedRedirectUri('http://127.0.0.1:5000/cb')).toBe(true)
     expect(isAllowedRedirectUri('http://evil.example/cb')).toBe(false)
+    // Any other https callback could belong to whoever registered the client.
+    expect(isAllowedRedirectUri('https://evil.example/api/mcp/auth_callback')).toBe(false)
+    expect(isAllowedRedirectUri('https://claude.ai/api/mcp/auth_callback/x')).toBe(false)
+    expect(isAllowedRedirectUri('https://chatgpt.com/connector_platform_oauth_redirect')).toBe(false)
+    expect(isAllowedRedirectUri('cursor://anysphere.cursor-retrieval/oauth/user-mcp/callback')).toBe(false)
     expect(isAllowedRedirectUri('javascript:alert(1)')).toBe(false)
     expect(isAllowedRedirectUri('https://claude.ai/cb#frag')).toBe(false)
     expect(isAllowedRedirectUri('https://user:pw@claude.ai/cb')).toBe(false)
@@ -60,13 +67,29 @@ describe('parseRegistration', () => {
     expect(reg).toEqual({ redirectUris: ['https://claude.ai/api/mcp/auth_callback'], clientName: 'Claude', authMethod: 'none' })
   })
 
-  it('refuses a non-loopback http redirect', () => {
+  it('refuses a client with no callback this server accepts', () => {
     expect(() => parseRegistration({ redirect_uris: ['http://evil.example/cb'] })).toThrow(OAuthError)
+    expect(() => parseRegistration({ redirect_uris: ['https://attacker.example/cb'], client_name: 'Claude' })).toThrow(/only connects to Claude/)
+  })
+
+  // VS Code registers a loopback and a vscode.dev callback together.
+  it('keeps the accepted callbacks and drops the rest', () => {
+    const reg = parseRegistration({ redirect_uris: ['http://127.0.0.1:33418/', 'https://vscode.dev/redirect'] })
+    expect(reg.redirectUris).toEqual(['http://127.0.0.1:33418/'])
   })
 
   it('refuses unsupported grants and auth methods', () => {
-    expect(() => parseRegistration({ redirect_uris: ['https://a.example/cb'], grant_types: ['client_credentials'] })).toThrow(OAuthError)
-    expect(() => parseRegistration({ redirect_uris: ['https://a.example/cb'], token_endpoint_auth_method: 'private_key_jwt' })).toThrow(OAuthError)
+    const claude = ['https://claude.ai/api/mcp/auth_callback']
+    expect(() => parseRegistration({ redirect_uris: claude, grant_types: ['client_credentials'] })).toThrow(OAuthError)
+    expect(() => parseRegistration({ redirect_uris: claude, token_endpoint_auth_method: 'private_key_jwt' })).toThrow(OAuthError)
+  })
+})
+
+describe('parseEmailList', () => {
+  it('splits, lowercases and dedupes', () => {
+    expect(parseEmailList(' Me@Example.com, you@example.com;me@example.com\nnot-an-email ')).toEqual(['me@example.com', 'you@example.com'])
+    expect(parseEmailList('')).toEqual([])
+    expect(parseEmailList(undefined)).toEqual([])
   })
 })
 

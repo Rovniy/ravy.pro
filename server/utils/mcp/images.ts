@@ -4,7 +4,8 @@ import { isIP } from 'node:net'
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from '~~/utils/blog-media'
 
 /**
- * Image intake for the MCP `upload_image` tool.
+ * Image intake for the MCP `upload_image` tool, and the guarded fetch that
+ * `upload_media` (server/utils/public-media.ts) reuses.
  *
  * A model has two ways to hand over an image: base64 bytes, or a URL the
  * server fetches. The URL path is a server-side request to a host the caller
@@ -72,9 +73,9 @@ export class ImageIntakeError extends Error {}
 
 async function assertPublicHost(url: URL): Promise<void> {
   if (url.protocol !== 'https:')
-    throw new ImageIntakeError('Only https:// image URLs are accepted.')
+    throw new ImageIntakeError('Only https:// URLs are accepted.')
   if (url.username || url.password)
-    throw new ImageIntakeError('Image URLs must not carry credentials.')
+    throw new ImageIntakeError('URLs must not carry credentials.')
   const host = url.hostname.replace(/^\[|\]$/g, '')
   if (host === 'localhost' || host.endsWith('.internal') || host.endsWith('.local'))
     throw new ImageIntakeError('That host is not reachable from here.')
@@ -108,7 +109,19 @@ async function readCapped(res: Response, cap: number): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
-export async function fetchRemoteImage(rawUrl: string): Promise<Buffer> {
+export interface OpenPublicUrlOptions {
+  /** The Accept header to send. */
+  accept: string
+  /** One deadline for every hop and the body read after it. */
+  timeoutMs?: number
+}
+
+/**
+ * GETs a URL the caller chose, with the fences described above, and returns
+ * the final response unread so the caller decides how to consume the body:
+ * `fetchRemoteImage` buffers it, `storeMediaFromUrl` streams it to Storage.
+ */
+export async function openPublicUrl(rawUrl: string, { accept, timeoutMs = 15_000 }: OpenPublicUrlOptions): Promise<Response> {
   let url: URL
   try {
     url = new URL(rawUrl)
@@ -117,25 +130,33 @@ export async function fetchRemoteImage(rawUrl: string): Promise<Buffer> {
     throw new ImageIntakeError('Not a valid URL.')
   }
 
+  const signal = AbortSignal.timeout(timeoutMs)
   for (let hop = 0; hop < 4; hop++) {
     await assertPublicHost(url)
     const res = await fetch(url, {
       redirect: 'manual',
-      signal: AbortSignal.timeout(15_000),
-      headers: { 'user-agent': 'ravy.pro-blog-mcp/1.0', 'accept': 'image/*' },
+      signal,
+      headers: { 'user-agent': 'ravy.pro-blog-mcp/1.0', accept },
     })
     if (res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => {})
       const location = res.headers.get('location')
       if (!location)
         throw new ImageIntakeError(`Redirect without a location from ${url.host}.`)
       url = new URL(location, url)
       continue
     }
-    if (!res.ok)
-      throw new ImageIntakeError(`Fetching the image failed: HTTP ${res.status}.`)
-    return readCapped(res, MAX_IMAGE_BYTES)
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {})
+      throw new ImageIntakeError(`Fetching the file failed: HTTP ${res.status}.`)
+    }
+    return res
   }
   throw new ImageIntakeError('Too many redirects.')
+}
+
+export async function fetchRemoteImage(rawUrl: string): Promise<Buffer> {
+  return readCapped(await openPublicUrl(rawUrl, { accept: 'image/*' }), MAX_IMAGE_BYTES)
 }
 
 export function decodeBase64Image(data: string): Buffer {

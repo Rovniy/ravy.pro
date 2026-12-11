@@ -274,6 +274,12 @@ export default defineNuxtConfig({
     telegramChannelId: '',
     // Bearer secret the shorts bot sends to /api/telegram/channel/til/<slug>.
     channelHookSecret: '',
+    // Google accounts allowed to connect AI clients to /mcp (comma-separated),
+    // on top of the studio grant. Empty = the admin email (shortifyAdminEmail).
+    mcpAllowedEmails: '',
+    // Discord webhook the MCP tool send_discord_message posts through
+    // (server/utils/channel-publish.ts). Empty = the tool explains it is off.
+    discordWebhookUrl: '',
     public: {
       adminEmail: '',
       steamAudit: {

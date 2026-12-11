@@ -9,6 +9,10 @@ import { useAuthedFetch } from '~/composables/useAuthedFetch'
 // Every client below signs in through the same OAuth flow (dynamic client
 // registration + the consent page at /oauth/authorize), so no token is ever
 // copied by hand. Keep the steps in sync with the vendors' docs when they move.
+//
+// Only clients whose OAuth callback the server accepts are listed: Claude's
+// (claude.ai) and loopback (CLIs on this computer), see isAllowedRedirectUri.
+// ChatGPT (chatgpt.com callback) and Cursor (cursor:// callback) cannot connect.
 
 interface ConnectedClient {
   clientId: string
@@ -65,24 +69,6 @@ const guides = computed<ClientGuide[]>(() => [
     ],
   },
   {
-    key: 'chatgpt',
-    label: 'ChatGPT',
-    note: 'Custom MCP connectors with write tools need Developer mode (Plus/Pro/Business plans).',
-    steps: [
-      { text: 'Settings → Apps & Connectors → Advanced settings → turn on Developer mode.' },
-      { text: 'Back in Apps & Connectors → Create. Paste the URL, Authentication: OAuth.', code: mcpUrl.value },
-      { text: 'Sign in here and press Allow, then pick the connector in a chat via + → Developer mode.' },
-    ],
-  },
-  {
-    key: 'cursor',
-    label: 'Cursor',
-    steps: [
-      { text: 'Add to ~/.cursor/mcp.json (or .cursor/mcp.json in a project):', code: `{\n  "mcpServers": {\n    "ravy": { "url": "${mcpUrl.value}" }\n  }\n}` },
-      { text: 'Settings → MCP shows "ravy" with a Login button — click it and sign in.' },
-    ],
-  },
-  {
     key: 'vscode',
     label: 'VS Code',
     note: 'GitHub Copilot agent mode.',
@@ -102,7 +88,7 @@ const guides = computed<ClientGuide[]>(() => [
   {
     key: 'other',
     label: 'Other',
-    note: 'Any client that speaks Streamable HTTP with OAuth just needs the URL. For a client that only runs local (stdio) servers, bridge it with mcp-remote — it handles the sign-in.',
+    note: 'A client that speaks Streamable HTTP with OAuth just needs the URL, as long as it catches the sign-in on localhost; web apps other than Claude are refused. For a client that only runs local (stdio) servers, bridge it with mcp-remote — it handles the sign-in.',
     steps: [
       { text: 'Server URL:', code: mcpUrl.value },
       { text: 'stdio bridge, as a JSON server entry:', code: `{\n  "command": "npx",\n  "args": ["-y", "mcp-remote", "${mcpUrl.value}"]\n}` },
@@ -129,6 +115,8 @@ async function copy(text: string, key: string) {
 }
 
 const clients = ref<ConnectedClient[]>([])
+// False for a studio user who is not in NUXT_MCP_ALLOWED_EMAILS: the server will refuse them.
+const mcpAllowed = ref(true)
 const loading = ref(true)
 const message = ref('')
 const revoking = ref(false)
@@ -136,7 +124,9 @@ const revoking = ref(false)
 async function refresh() {
   loading.value = true
   try {
-    clients.value = (await authedFetch<{ clients: ConnectedClient[] }>('/api/oauth/connections')).clients
+    const res = await authedFetch<{ clients: ConnectedClient[], mcpAllowed?: boolean }>('/api/oauth/connections')
+    clients.value = res.clients
+    mcpAllowed.value = res.mcpAllowed !== false
   }
   catch (e: unknown) {
     message.value = e instanceof Error ? e.message : 'Failed to load connections'
@@ -175,8 +165,8 @@ onMounted(() => {
           Blog MCP server
         </h2>
         <p class="mt-1 text-sm text-fg-muted">
-          Lets an AI assistant read, write and publish posts on this blog as you. It can list and read posts (drafts included),
-          create and edit them, upload images, and publish or unpublish. It cannot delete — that stays in
+          Lets an AI assistant read, write and publish posts and TIL notes on this site as you, post to your Telegram and
+          Discord channels, and upload files with a public link. It cannot delete — that stays in
           <NuxtLink to="/studio" class="underline hover:no-underline">
             Studio
           </NuxtLink>.
@@ -195,7 +185,11 @@ onMounted(() => {
         </button>
       </div>
       <p class="text-xs text-fg-muted">
-        No API key to paste: every client signs in through this site with your Google account, and access follows your Studio grant.
+        No API key to paste: every client signs in through this site with your Google account. Only accounts on the server's
+        MCP list can connect, and each new connection is reported to the owner in Telegram.
+      </p>
+      <p v-if="!mcpAllowed" class="border border-warn/40 bg-warn/10 p-3 text-sm text-fg">
+        This account has Studio access but is not on the MCP list, so the server will refuse its clients.
       </p>
     </section>
 

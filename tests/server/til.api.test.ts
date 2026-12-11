@@ -56,6 +56,7 @@ vi.mock('~~/server/utils/mcp/oauth-store', () => ({
 }))
 vi.mock('~~/server/utils/access', () => ({
   hasToolAccess: vi.fn(async () => true),
+  canUseMcp: vi.fn(() => true),
   requireToolAccess: vi.fn(async () => {
     if (mocks.toolAccessError)
       throw mocks.toolAccessError

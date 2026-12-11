@@ -7,7 +7,11 @@ import { useAuthedFetch } from '~/composables/useAuthedFetch'
  * page with the standard authorization-request query; the person signs in with
  * the site's Google login (via <StudioGate>, so only studio grantees get past
  * it) and approves. The server validates the request first and the page only
- * ever redirects to a redirect_uri the server has confirmed.
+ * ever redirects to a redirect_uri the server has confirmed. Allow also needs
+ * the account in NUXT_MCP_ALLOWED_EMAILS; the server says so if it is not.
+ *
+ * The client name is whatever the client registered with, so the list below
+ * and the return address are what the person should read, not the name.
  */
 
 definePageMeta({ layout: 'default' })
@@ -96,6 +100,21 @@ onMounted(async () => {
   }
 })
 
+/** authedFetch throws the raw response body; an h3 error is JSON with a statusMessage. */
+function readableError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : ''
+  try {
+    const body = JSON.parse(raw) as { statusMessage?: unknown, message?: unknown }
+    const text = body.statusMessage ?? body.message
+    if (typeof text === 'string' && text)
+      return text
+  }
+  catch {
+    // Not JSON: show it as it is.
+  }
+  return raw || 'Authorization failed'
+}
+
 async function allow() {
   busy.value = true
   errorMsg.value = ''
@@ -108,7 +127,7 @@ async function allow() {
     window.location.assign(res.redirect)
   }
   catch (e: unknown) {
-    errorMsg.value = e instanceof Error ? e.message : 'Authorization failed'
+    errorMsg.value = readableError(e)
     busy.value = false
   }
 }
@@ -148,17 +167,23 @@ function deny() {
     <StudioGate v-else-if="check.ok">
       <div class="border border-line p-6 bg-panel-raised">
         <p class="text-base mb-4">
-          <strong>{{ check.clientName }}</strong> wants to manage the blog on this site as you.
+          <strong>{{ check.clientName }}</strong> wants to act on this site as you. It will be able to:
         </p>
         <ul class="text-sm text-fg-muted list-disc pl-5 space-y-1 mb-4">
-          <li>read every post, including drafts;</li>
-          <li>create and edit posts and upload images;</li>
-          <li>publish and unpublish posts — they go live within a minute.</li>
+          <li>read every blog post and TIL note, drafts included;</li>
+          <li>create, edit, publish and unpublish posts and notes, and upload images: published changes go live within a minute;</li>
+          <li>post to your Telegram channel and your Discord channel at once, with no draft;</li>
+          <li>upload files that anyone with the link can open.</li>
         </ul>
-        <p class="text-xs text-fg-muted mb-6">
-          You will be returned to <span class="font-mono">{{ check.redirectHost }}</span>.
-          Only allow this if you just started connecting from there. You can disconnect it any time in Studio.
-        </p>
+        <div class="border border-warn/40 bg-warn/10 p-4 mb-6 text-sm">
+          <p class="text-fg">
+            The access goes to <span class="font-mono font-semibold">{{ check.redirectHost }}</span>.
+          </p>
+          <p class="mt-1 text-fg-muted">
+            Allow only if you pressed Connect there yourself a moment ago. Any app can call itself "{{ check.clientName }}"; the address is what counts.
+            You can disconnect it any time in Account → MCP.
+          </p>
+        </div>
 
         <div class="flex gap-3">
           <button

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GATED_TOOL_KEYS, GATED_TOOLS, isValidToolKey } from '../../data/services'
-import { decideToolAccess } from '../../server/utils/access'
+import { canUseMcp, decideToolAccess, mcpAllowedEmails } from '../../server/utils/access'
 
 describe('access — decideToolAccess', () => {
   it('admin can access any tool, even unknown keys', () => {
@@ -15,6 +15,27 @@ describe('access — decideToolAccess', () => {
 
   it('no grants → no access', () => {
     expect(decideToolAccess(false, [], 'shortify')).toBe(false)
+  })
+})
+
+describe('access — MCP allowlist', () => {
+  const event = {} as never
+  const config = (c: Record<string, string>) => vi.stubGlobal('useRuntimeConfig', () => c)
+
+  it('admits only the listed accounts, case-insensitively', () => {
+    config({ mcpAllowedEmails: 'owner@example.com', shortifyAdminEmail: 'admin@example.com' })
+    expect(canUseMcp(event, 'Owner@Example.com')).toBe(true)
+    // The list replaces the admin fallback, it does not add to it.
+    expect(canUseMcp(event, 'admin@example.com')).toBe(false)
+    expect(canUseMcp(event, 'coauthor@example.com')).toBe(false)
+  })
+
+  it('falls back to the admin email, and to nobody', () => {
+    config({ mcpAllowedEmails: '', shortifyAdminEmail: 'Admin@Example.com' })
+    expect(mcpAllowedEmails(event)).toEqual(['admin@example.com'])
+    config({ mcpAllowedEmails: '', shortifyAdminEmail: '' })
+    expect(mcpAllowedEmails(event)).toEqual([])
+    expect(canUseMcp(event, '')).toBe(false)
   })
 })
 
