@@ -2,7 +2,7 @@ import type { InlineKeyboard } from '~~/utils/telegram'
 import type { TilNoteRecord } from '~~/utils/til'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import process from 'node:process'
-import { noteDraftKeyboard, noteDraftMessages } from '~~/utils/telegram'
+import { escapeTelegramHtml, noteDraftKeyboard, noteDraftMessages } from '~~/utils/telegram'
 import { noteWarnings } from '~~/utils/til'
 import { reportServerEvent } from './report-error'
 
@@ -57,6 +57,23 @@ export async function notifyNoteDraft(note: Pick<TilNoteRecord, 'slug' | 'title'
   const messages = noteDraftMessages(note, origin, noteWarnings(note))
   for (const [i, text] of messages.entries())
     await sendTelegramMessage(text, i === messages.length - 1 ? noteDraftKeyboard(note.slug, origin) : undefined)
+}
+
+/**
+ * Tells the owner an AI client was just allowed onto /mcp: which client, where
+ * the code went, which account approved it, and where to cut it off. A
+ * connection the owner did not make shows up here within seconds.
+ */
+export async function notifyMcpConnection(connection: { clientName: string, redirectHost: string, email: string }, origin: string): Promise<void> {
+  await sendTelegramMessage([
+    '🔌 <b>Новое подключение к MCP</b>',
+    '',
+    `Клиент: <b>${escapeTelegramHtml(connection.clientName)}</b>`,
+    `Адрес возврата: <code>${escapeTelegramHtml(connection.redirectHost)}</code>`,
+    `Аккаунт: ${escapeTelegramHtml(connection.email)}`,
+    '',
+    `Если это были не вы, отключите всё: <a href="${origin}/account?tab=mcp">${escapeTelegramHtml(origin.replace(/^https?:\/\//, ''))}/account → MCP</a>`,
+  ].join('\n'))
 }
 
 /** Constant-time string comparison (both sides hashed, so lengths may differ). */

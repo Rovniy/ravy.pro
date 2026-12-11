@@ -1,4 +1,4 @@
-import { isAcceptableResource, isValidCodeChallenge, redirectUriMatches } from '~~/server/utils/mcp/oauth'
+import { isAcceptableResource, isAllowedRedirectUri, isValidCodeChallenge, redirectUriMatches } from '~~/server/utils/mcp/oauth'
 import { getClient, siteOrigin } from '~~/server/utils/mcp/oauth-store'
 
 /**
@@ -20,6 +20,9 @@ export default defineEventHandler(async (event) => {
     return { ok: false, error: 'Unknown client. Remove the connector and add it again.' }
   if (!redirectUri || !redirectUriMatches(client.redirectUris, redirectUri))
     return { ok: false, error: 'The redirect address does not match the one this client registered.' }
+  // A client registered before the redirect allowlist may still carry another callback.
+  if (!isAllowedRedirectUri(redirectUri))
+    return { ok: false, error: 'This site only connects to Claude and to apps on this computer.' }
 
   // From here on errors can go back to the client, but the page needs to know —
   // and needs the host, because it only returns there after a click.

@@ -60,5 +60,19 @@ env:
     secret: RAVY_CHANNEL_HOOK_SECRET
     availability:
       - RUNTIME
+  # Discord webhook of the owner's channel, for the MCP tool send_discord_message
+  # (server/utils/channel-publish.ts). Nuxt reads runtime config only from NUXT_*
+  # variables, hence the name. Runtime only: the build never needs it.
+  - variable: NUXT_DISCORD_WEBHOOK_URL
+    secret: RAVY_DISCORD_WEBHOOK_URL
+    availability:
+      - RUNTIME
+  # Google accounts allowed to connect AI clients to /mcp (comma-separated), on
+  # top of the studio grant. Both are the owner's. Empty would fall back to
+  # NUXT_SHORTIFY_ADMIN_EMAIL.
+  - variable: NUXT_MCP_ALLOWED_EMAILS
+    value: xploit.ravy@gmail.com,hello@xploit.games
+    availability:
+      - RUNTIME
 
 runtime: nodejs

@@ -6,8 +6,10 @@ import { assertRateLimit, clientIdentity } from '~~/server/utils/rate-limit'
 /**
  * RFC 7591 dynamic client registration. Open by design — that is how claude.ai
  * and Claude Code onboard without a pre-shared client id. Registering grants
- * nothing: a client still needs a signed-in studio user to approve it on the
- * consent page, which shows the client's name and redirect host.
+ * nothing: a client still needs an allowed user (NUXT_MCP_ALLOWED_EMAILS plus
+ * the studio grant) to approve it on the consent page, and its redirect URIs
+ * are cut down to Claude's callback and loopback (`parseRegistration`), so a
+ * code can never be delivered to a site an attacker registered.
  */
 export default defineEventHandler(async (event) => {
   if (applyMcpCors(event))

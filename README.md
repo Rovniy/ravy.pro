@@ -134,6 +134,69 @@ Or edit the markdown in `/content` directly.
 
 ---
 
+## Posting to Telegram and Discord
+
+The MCP server at `/mcp` (the one Claude uses to write blog posts) also has tools that publish outside the site:
+
+| Tool | What it does |
+|---|---|
+| `send_telegram_message` | Posts to your Telegram channel: text (markdown or Telegram HTML), optionally with a photo or video by URL. Returns `message_id` and the post's `t.me` link. |
+| `send_discord_message` | Posts to your Discord channel through its webhook, optionally with an embed (title, link, image). Returns the message `id`. |
+| `upload_media` | Stores an image (JPEG, PNG, WebP, GIF) or an MP4 from a public URL (up to 200 MB) or base64 (up to 10 MB) and returns a direct public https link to the file, for the Instagram and LinkedIn APIs. |
+| `start_media_upload` / `finish_media_upload` | The same for a file on your disk, up to 200 MB: you PUT the file to a one-file upload URL, then finish checks it and returns the link. |
+
+They need the same sign-in as the blog tools: an OAuth token for `/mcp`, the `studio` grant and an address in `NUXT_MCP_ALLOWED_EMAILS` (see "Who can connect to /mcp" below). Neither send tool takes a destination: the channel and the webhook come only from server config, so a model cannot post anywhere else. Each channel takes at most 10 posts per hour. Every post is logged to Cloud Logging and to the Firestore collection `channel_publications` (time, channel, first 100 characters, message id).
+
+### Environment variables
+
+| Variable | Used for | Production |
+|---|---|---|
+| `NUXT_TELEGRAM_BOT_TOKEN` | The bot that posts | Already set: Secret Manager `SHORTS_TELEGRAM_BOT_TOKEN` |
+| `NUXT_TELEGRAM_CHANNEL_ID` | The channel it posts to: `@username`, or `-100…` for a private channel | Already set: `@xploitgames` in `apphosting.yaml` |
+| `NUXT_DISCORD_WEBHOOK_URL` | The Discord channel's webhook | Set: Secret Manager `RAVY_DISCORD_WEBHOOK_URL` |
+| `NUXT_MCP_ALLOWED_EMAILS` | Google accounts that may connect AI clients to `/mcp` | Set in `apphosting.yaml` |
+| `NUXT_FIREBASE_STORAGE_BUCKET` | Where uploaded media goes | Already set |
+
+The names carry the `NUXT_` prefix because Nuxt reads runtime config only from such variables. The Telegram tools reuse the bot and channel the automatic post announcements already use. `NUXT_TELEGRAM_CHAT_ID` is a different thing: your private chat with the bot, where draft notices go. Without a variable, the tool answers with an error that names the missing one.
+
+### Getting a Telegram bot token
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather), send `/newbot` and follow the prompts. It replies with a token like `123456789:AA…`. (Skip this to reuse the existing bot.)
+2. Add the bot to your channel as an administrator with the **Post messages** right.
+3. For a public channel the channel id is its `@username`. A private channel has a numeric id starting with `-100`: forward any post from the channel to a bot such as [@userinfobot](https://t.me/userinfobot) to read it. (`getUpdates` does not work for this bot while the site's webhook is registered.)
+4. Locally, put both in `.env`. In production nothing needs doing: the token is the Secret Manager secret `SHORTS_TELEGRAM_BOT_TOKEN`, which the shorts bot uses too, so replacing it changes the bot for both.
+
+### Getting a Discord webhook
+
+1. In Discord: **Server Settings → Integrations → Webhooks → New Webhook** (you need the Manage Webhooks permission).
+2. Pick the channel, optionally set a name and avatar, then **Copy Webhook URL**. It looks like `https://discord.com/api/webhooks/<id>/<token>`. Treat it as a password: anyone who has it can post to that channel.
+3. Store it and give the backend access:
+
+```bash
+firebase apphosting:secrets:set RAVY_DISCORD_WEBHOOK_URL
+firebase apphosting:secrets:grantaccess RAVY_DISCORD_WEBHOOK_URL --backend ravy-pro
+```
+
+4. `apphosting.yaml` already maps the secret to `NUXT_DISCORD_WEBHOOK_URL`. If the backend has no access to the secret (step 3), the rollout fails.
+
+Locally, set `NUXT_DISCORD_WEBHOOK_URL` in `.env`.
+
+### Media links
+
+Uploaded files go to the `public-media/` folder of the Firebase Storage bucket under random names. Each one gets a Firebase download token, so the link is a `firebasestorage.googleapis.com` URL that returns the file itself with its content type, not a page. Nothing can be listed: `storage.rules` stays deny-all and the bucket is not public. Files are stored as uploaded (no conversion), and only real images and MP4s get in, checked by their bytes. Instagram's publishing API takes only JPEG images and MP4 video.
+
+The links are public and do not expire, so don't upload anything private. Telegram fetches media by URL itself, up to 5 MB for a photo and 20 MB for a video.
+
+### Who can connect to /mcp
+
+Three checks have to pass, and the last two are repeated on every call:
+
+- **The client's callback.** Only Claude (`claude.ai` / `claude.com`) and apps on your own computer (`http://localhost`: Claude Code, Codex, Gemini CLI, mcp-remote) can receive a sign-in code. A client registered with any other callback is refused. This also covers an app that only calls itself "Claude".
+- **The Google account.** You sign in on the consent page. The account must hold the `studio` grant **and** be in `NUXT_MCP_ALLOWED_EMAILS` (comma-separated). If that variable is empty, only `NUXT_SHORTIFY_ADMIN_EMAIL` gets in. Giving someone Studio does not give them MCP.
+- **Your eyes.** Every approval sends you a Telegram message with the client, where the code went and which account approved it. If you did not do it, open `/account` → MCP → **Disconnect all**.
+
+---
+
 ## Deployment
 
 The site is hosted on **Firebase App Hosting** (backend `ravy-pro` in Firebase project `xploit-games`). Pushes to `master` trigger an automatic rebuild via App Hosting's GitHub connector — there is no GitHub Actions workflow in this repo.

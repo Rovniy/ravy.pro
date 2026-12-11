@@ -93,13 +93,24 @@ export function isValidCodeChallenge(challenge: unknown): challenge is string {
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /**
- * A redirect URI a client may register: https anywhere, or http on loopback
- * (Claude Code catches the callback on a localhost port). No fragment, no
- * credentials — both are forbidden by the spec and both are phishing aids.
+ * Claude's connector callback (claude.ai web, Desktop and mobile share it).
+ * Anthropic says it may move to claude.com, so both are listed.
+ */
+export const CLAUDE_REDIRECT_URIS = ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback']
+
+/**
+ * Where an authorization code may be sent: Claude's callback, or http on
+ * loopback (Claude Code and other CLIs catch the callback on a localhost port
+ * of the machine you sign in from). Nowhere else, so a client someone
+ * registers with their own https callback can never receive a code, even if
+ * the owner is tricked into pressing Allow on its consent page. No fragment,
+ * no credentials: both are forbidden by the spec and both are phishing aids.
  */
 export function isAllowedRedirectUri(uri: unknown): uri is string {
   if (typeof uri !== 'string' || uri.length > 2000)
     return false
+  if (CLAUDE_REDIRECT_URIS.includes(uri))
+    return true
   let url: URL
   try {
     url = new URL(uri)
@@ -109,9 +120,17 @@ export function isAllowedRedirectUri(uri: unknown): uri is string {
   }
   if (url.hash || url.username || url.password)
     return false
-  if (url.protocol === 'https:')
-    return true
   return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)
+}
+
+/**
+ * `NUXT_MCP_ALLOWED_EMAILS` → normalised addresses. Commas, semicolons or
+ * whitespace separate them; anything without an @ is dropped.
+ */
+export function parseEmailList(raw: unknown): string[] {
+  if (typeof raw !== 'string')
+    return []
+  return [...new Set(raw.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(e => e.includes('@')))]
 }
 
 /**
@@ -155,16 +174,22 @@ export class OAuthError extends Error {
   }
 }
 
-/** RFC 7591 request → what we store. Throws `OAuthError` on anything malformed. */
+/**
+ * RFC 7591 request → what we store. Throws `OAuthError` on anything malformed.
+ *
+ * Redirect URIs outside `isAllowedRedirectUri` are dropped rather than
+ * failing the whole registration (RFC 7591 lets the server replace metadata):
+ * VS Code, for one, registers a loopback and a web callback together. The
+ * response echoes the list that was kept. If nothing is left, it fails.
+ */
 export function parseRegistration(body: unknown): ClientRegistration {
   const raw = (body ?? {}) as Record<string, unknown>
   const uris = raw.redirect_uris
   if (!Array.isArray(uris) || !uris.length || uris.length > 10)
     throw new OAuthError('invalid_redirect_uri', 'redirect_uris must be a non-empty array')
-  for (const uri of uris) {
-    if (!isAllowedRedirectUri(uri))
-      throw new OAuthError('invalid_redirect_uri', `Redirect URI not allowed: ${String(uri).slice(0, 200)}`)
-  }
+  const allowed = uris.filter(isAllowedRedirectUri)
+  if (!allowed.length)
+    throw new OAuthError('invalid_redirect_uri', `This server only connects to Claude (${CLAUDE_REDIRECT_URIS[0]}) and to apps on this computer (http://localhost). Not allowed: ${String(uris[0]).slice(0, 200)}`)
 
   const grantTypes = raw.grant_types
   if (Array.isArray(grantTypes) && grantTypes.some(g => g !== 'authorization_code' && g !== 'refresh_token'))
@@ -177,7 +202,7 @@ export function parseRegistration(body: unknown): ClientRegistration {
   const name = typeof raw.client_name === 'string' ? raw.client_name.trim().slice(0, 100) : ''
 
   return {
-    redirectUris: [...new Set(uris as string[])],
+    redirectUris: [...new Set(allowed)],
     clientName: name || 'Unnamed client',
     authMethod: method,
   }
